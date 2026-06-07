@@ -1,0 +1,84 @@
+{
+  "metadata": {
+    "timestamp": "2026-06-07T16:20:37.251495Z",
+    "total_queries": 3,
+    "top_k": 5
+  },
+  "aggregate": {
+    "mean_faithfulness": 0.95,
+    "mean_answer_relevance": 1.0,
+    "mean_context_precision": 0.2,
+    "mean_context_recall": 0.845,
+    "mean_ragas_score": 0.4856,
+    "mean_mrr": 1.0,
+    "mean_recall@1": 0.6111,
+    "mean_recall@3": 0.8333,
+    "mean_recall@5": 1.0,
+    "by_category": {
+      "constitutional": {
+        "mean_faithfulness": 0.95,
+        "mean_answer_relevance": 1.0,
+        "mean_context_precision": 0.2,
+        "mean_context_recall": 0.845,
+        "mean_ragas_score": 0.4856,
+        "mean_mrr": 1.0,
+        "mean_recall@1": 0.6111,
+        "mean_recall@3": 0.8333,
+        "mean_recall@5": 1.0
+      }
+    }
+  },
+  "per_query": [
+    {
+      "id": "q01",
+      "category": "constitutional",
+      "query": "What is Article 21 right to life and personal liberty?",
+      "answer_preview": "## Overview\n**Article 21** of the Constitution of India is a fundamental right that protects the life and personal liberty of individuals. It is one of the most important provisions in the Indian Constitution, ensuring that no person is deprived of their life or personal liberty except according to ...",
+      "chunks_retrieved": 5,
+      "relevant_chunks": 2,
+      "faithfulness": 0.95,
+      "answer_relevance": 1.0,
+      "context_precision": 0.2,
+      "context_recall": 0.875,
+      "ragas_score": 0.4881,
+      "mrr": 1.0,
+      "recall@1": 0.5,
+      "recall@3": 0.5,
+      "recall@5": 1.0
+    },
+    {
+      "id": "q02",
+      "category": "constitutional",
+      "query": "Explain Article 14 equality before law",
+      "answer_preview": "## Overview\n**Article 14** of the Constitution of India embodies the principle of equality and equal protection, ensuring that all individuals are treated equally and without discrimination. This article is a fundamental right that applies to both citizens and non-citizens within the territory of In...",
+      "chunks_retrieved": 5,
+      "relevant_chunks": 1,
+      "faithfulness": 0.95,
+      "answer_relevance": 1.0,
+      "context_precision": 0.2,
+      "context_recall": 0.83,
+      "ragas_score": 0.4844,
+      "mrr": 1.0,
+      "recall@1": 1.0,
+      "recall@3": 1.0,
+      "recall@5": 1.0
+    },
+    {
+      "id": "q03",
+      "category": "constitutional",
+      "query": "What is Article 32 right to constitutional remedies and writ jurisdiction?",
+      "answer_preview": "## Overview\n**Article 32** of the Constitution of India is a fundamental right that guarantees the right to move the **Supreme Court** for enforcement of **Fundamental Rights**. It is often referred to as the 'heart and soul' of the Constitution by **Dr. B.R. Ambedkar**. This article provides a powe...",
+      "chunks_retrieved": 5,
+      "relevant_chunks": 3,
+      "faithfulness": 0.95,
+      "answer_relevance": 1.0,
+      "context_precision": 0.2,
+      "context_recall": 0.83,
+      "ragas_score": 0.4844,
+      "mrr": 1.0,
+      "recall@1": 0.3333,
+      "recall@3": 1.0,
+      "recall@5": 1.0
+    }
+  ]
+}

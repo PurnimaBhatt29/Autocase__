@@ -1,134 +1,136 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { Scale, Loader2 } from 'lucide-react';
+import { Scale, Loader2, Mail, Lock, User, ArrowRight, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { supabase } from '@/services/supabase';
 import Button from '@/components/Button';
 import Input from '@/components/Input';
-import Card from '@/components/Card';
 
 export default function Signup() {
-  const [formData, setFormData] = useState({
-    name: '',
-    email: '',
-    password: '',
-    confirmPassword: '',
-  });
-  const [error, setError] = useState('');
+  const [formData, setFormData] = useState({ name: '', email: '', password: '', confirmPassword: '' });
+  const [error, setError]     = useState('');
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
+  const set = (key) => (e) => setFormData(p => ({ ...p, [key]: e.target.value }));
+
   const handleSignup = async (e) => {
     e.preventDefault();
-    setError('');
-    setMessage('');
+    setError(''); setMessage('');
 
     if (formData.password !== formData.confirmPassword) {
-      setError('Passwords do not match');
-      return;
+      setError('Passwords do not match'); return;
     }
-
     if (formData.password.length < 6) {
-      setError('Password must be at least 6 characters');
-      return;
+      setError('Password must be at least 6 characters'); return;
     }
 
     setLoading(true);
-
     const { data, error } = await supabase.auth.signUp({
       email: formData.email,
       password: formData.password,
-      options: {
-        data: { full_name: formData.name },
-      },
+      options: { data: { full_name: formData.name } },
     });
 
-    if (error) {
-      setError(error.message);
-    } else if (data.session) {
-      // Auto-confirmed (email confirmation disabled in Supabase)
-      navigate('/');
-    } else {
-      setMessage('Account created! Check your email to confirm your account, then login.');
-    }
+    if (error) setError(error.message);
+    else if (data.session) navigate('/');
+    else setMessage('Account created! Check your email to confirm, then login.');
 
     setLoading(false);
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-blue-100 flex items-center justify-center p-4">
-      <Card className="w-full max-w-md">
-        <div className="flex flex-col items-center mb-8">
-          <Scale className="h-16 w-16 text-blue-600 mb-4" />
-          <h1 className="text-3xl font-bold text-gray-800">Create Account</h1>
+    <div className="min-h-screen animated-bg flex items-center justify-center p-4">
+      {/* Background glow orbs */}
+      <div className="fixed inset-0 overflow-hidden pointer-events-none">
+        <div className="absolute top-1/3 right-1/4 w-96 h-96 bg-primary-600/10 rounded-full blur-3xl" />
+        <div className="absolute bottom-1/3 left-1/4 w-80 h-80 bg-accent-500/5 rounded-full blur-3xl" />
+      </div>
+
+      <div className="relative w-full max-w-md animate-slide-up">
+        {/* Logo */}
+        <div className="text-center mb-8">
+          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-primary-600 shadow-glow mb-4">
+            <Scale className="h-8 w-8 text-white" />
+          </div>
+          <h1 className="text-3xl font-bold text-white">Create account</h1>
+          <p className="text-slate-400 mt-1.5 text-sm">Join AutoCase — AI legal research platform</p>
         </div>
 
-        <form onSubmit={handleSignup} className="space-y-4">
-          {error && (
-            <div className="bg-red-50 border border-red-200 text-red-700 text-sm px-4 py-3 rounded-lg">
-              {error}
-            </div>
-          )}
-          {message && (
-            <div className="bg-green-50 border border-green-200 text-green-700 text-sm px-4 py-3 rounded-lg">
-              {message}
-            </div>
-          )}
+        {/* Card */}
+        <div className="bg-surface-card rounded-2xl border border-surface-border shadow-card p-8">
+          <form onSubmit={handleSignup} className="space-y-4">
+            {error && (
+              <div className="flex items-start gap-3 bg-red-500/10 border border-red-500/30 text-red-400 text-sm px-4 py-3 rounded-xl animate-fade-in">
+                <AlertCircle className="h-4 w-4 mt-0.5 flex-shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
+            {message && (
+              <div className="flex items-start gap-3 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-sm px-4 py-3 rounded-xl animate-fade-in">
+                <CheckCircle2 className="h-4 w-4 mt-0.5 flex-shrink-0" />
+                <span>{message}</span>
+              </div>
+            )}
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Name</label>
             <Input
+              label="Full name"
               value={formData.name}
-              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              placeholder="Full Name"
+              onChange={set('name')}
+              placeholder="Priya Sharma"
+              icon={<User className="h-4 w-4" />}
               required
             />
-          </div>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Email</label>
             <Input
+              label="Email address"
               type="email"
               value={formData.email}
-              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-              placeholder="your@email.com"
+              onChange={set('email')}
+              placeholder="you@example.com"
+              icon={<Mail className="h-4 w-4" />}
               required
             />
+
+            <div className="grid grid-cols-2 gap-3">
+              <Input
+                label="Password"
+                type="password"
+                value={formData.password}
+                onChange={set('password')}
+                placeholder="Min. 6 chars"
+                icon={<Lock className="h-4 w-4" />}
+                required
+              />
+              <Input
+                label="Confirm password"
+                type="password"
+                value={formData.confirmPassword}
+                onChange={set('confirmPassword')}
+                placeholder="Repeat"
+                icon={<Lock className="h-4 w-4" />}
+                required
+              />
+            </div>
+
+            <Button type="submit" className="w-full" size="lg" disabled={loading}>
+              {loading
+                ? <><Loader2 className="h-4 w-4 animate-spin" /> Creating account...</>
+                : <><ArrowRight className="h-4 w-4" /> Create account</>
+              }
+            </Button>
+          </form>
+
+          <div className="mt-6 pt-6 border-t border-surface-border text-center">
+            <p className="text-slate-500 text-sm">
+              Already have an account?{' '}
+              <Link to="/login" className="text-primary-400 hover:text-primary-300 font-medium transition-colors">
+                Sign in
+              </Link>
+            </p>
           </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Password</label>
-            <Input
-              type="password"
-              value={formData.password}
-              onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-              placeholder="••••••••"
-              required
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Confirm Password</label>
-            <Input
-              type="password"
-              value={formData.confirmPassword}
-              onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
-              placeholder="••••••••"
-              required
-            />
-          </div>
-
-          <Button type="submit" className="w-full flex items-center justify-center gap-2" disabled={loading}>
-            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            {loading ? 'Creating account...' : 'Sign Up'}
-          </Button>
-        </form>
-
-        <p className="text-center text-gray-600 mt-6">
-          Already have an account?{' '}
-          <Link to="/login" className="text-blue-600 hover:underline">Login</Link>
-        </p>
-      </Card>
+        </div>
+      </div>
     </div>
   );
 }

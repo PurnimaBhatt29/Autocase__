@@ -1,0 +1,35 @@
+services:
+  - type: web
+    name: autocase-backend
+    runtime: python
+    region: oregon
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: EMBEDDING_MODEL
+        value: sentence-transformers/all-MiniLM-L6-v2
+      - key: LLM_MODEL
+        value: llama-3.3-70b-versatile
+      - key: GEMINI_MODEL
+        value: gemini-2.0-flash
+      - key: CHROMA_PERSIST_DIR
+        value: ./chroma_db
+      - key: ENABLE_DYNAMIC_RAG
+        value: "true"
+      - key: MIN_CONFIDENCE_THRESHOLD
+        value: "0.7"
+      - key: MIN_RESULTS_THRESHOLD
+        value: "1"
+      - key: MAX_EXTERNAL_FETCH
+        value: "3"
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_JWT_SECRET
+        sync: false
+      - key: PYTHON_VERSION
+        value: "3.11.0"

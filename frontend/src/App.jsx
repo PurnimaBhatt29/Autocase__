@@ -9,12 +9,16 @@ import Search from './pages/Search';
 import Compare from './pages/Compare';
 import Acts from './pages/Acts';
 import Chat from './pages/Chat';
+import { Scale } from 'lucide-react';
 
 function ProtectedRoute({ children, session, loading }) {
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-blue-50">
-        <div className="text-blue-600 text-lg">Loading...</div>
+      <div className="min-h-screen flex flex-col items-center justify-center bg-surface gap-4">
+        <div className="w-12 h-12 rounded-2xl bg-primary-600 flex items-center justify-center shadow-glow animate-pulse">
+          <Scale className="h-6 w-6 text-white" />
+        </div>
+        <p className="text-slate-400 text-sm animate-pulse">Loading AutoCase...</p>
       </div>
     );
   }
@@ -26,13 +30,11 @@ function App() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Get initial session
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
       setLoading(false);
     });
 
-    // Listen for auth state changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session);
     });
@@ -43,21 +45,21 @@ function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/login" element={session ? <Navigate to="/" /> : <Login />} />
+        <Route path="/login"  element={session ? <Navigate to="/" /> : <Login />} />
         <Route path="/signup" element={session ? <Navigate to="/" /> : <Signup />} />
 
         <Route
           path="/*"
           element={
             <ProtectedRoute session={session} loading={loading}>
-              <div className="min-h-screen">
+              <div className="min-h-screen bg-surface">
                 <Navbar session={session} />
                 <Routes>
-                  <Route path="/" element={<Home />} />
-                  <Route path="/search" element={<Search />} />
+                  <Route path="/"        element={<Home />} />
+                  <Route path="/search"  element={<Search />} />
                   <Route path="/compare" element={<Compare />} />
-                  <Route path="/acts" element={<Acts />} />
-                  <Route path="/chat" element={<Chat />} />
+                  <Route path="/acts"    element={<Acts />} />
+                  <Route path="/chat"    element={<Chat />} />
                 </Routes>
               </div>
             </ProtectedRoute>

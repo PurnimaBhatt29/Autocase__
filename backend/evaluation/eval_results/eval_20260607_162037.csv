@@ -1,0 +1,7 @@
+id,category,query,answer_preview,chunks_retrieved,relevant_chunks,faithfulness,answer_relevance,context_precision,context_recall,ragas_score,mrr,recall@1,recall@3,recall@5
+q01,constitutional,What is Article 21 right to life and personal liberty?,"## Overview
+**Article 21** of the Constitution of India is a fundamental right that protects the life and personal liberty of individuals. It is one of the most important provisions in the Indian Constitution, ensuring that no person is deprived of their life or personal liberty except according to ...",5,2,0.95,1.0,0.2,0.875,0.4881,1.0,0.5,0.5,1.0
+q02,constitutional,Explain Article 14 equality before law,"## Overview
+**Article 14** of the Constitution of India embodies the principle of equality and equal protection, ensuring that all individuals are treated equally and without discrimination. This article is a fundamental right that applies to both citizens and non-citizens within the territory of In...",5,1,0.95,1.0,0.2,0.83,0.4844,1.0,1.0,1.0,1.0
+q03,constitutional,What is Article 32 right to constitutional remedies and writ jurisdiction?,"## Overview
+**Article 32** of the Constitution of India is a fundamental right that guarantees the right to move the **Supreme Court** for enforcement of **Fundamental Rights**. It is often referred to as the 'heart and soul' of the Constitution by **Dr. B.R. Ambedkar**. This article provides a powe...",5,3,0.95,1.0,0.2,0.83,0.4844,1.0,0.3333,1.0,1.0
