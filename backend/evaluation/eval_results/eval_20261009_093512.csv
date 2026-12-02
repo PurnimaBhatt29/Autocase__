@@ -1,0 +1,11 @@
+id,category,query,answer_preview,answer_status,chunks_retrieved,relevant_chunks,corpus_relevant_chunks,faithfulness,answer_relevance,context_precision,context_recall,ragas_score,mrr,recall@1,recall@3,recall@5,precision@1,precision@3,precision@5,hit_rate@1,hit_rate@3,hit_rate@5
+q01,constitutional,What is Article 21 right to life and personal liberty?,Answer generation skipped in retrieval-only evaluation.,not_evaluated,5,1,1,,,,,,1.0,1.0,1.0,1.0,1.0,0.3333,0.2,1.0,1.0,1.0
+q02,constitutional,Explain Article 14 equality before law,Answer generation skipped in retrieval-only evaluation.,not_evaluated,5,1,1,,,,,,1.0,1.0,1.0,1.0,1.0,0.3333,0.2,1.0,1.0,1.0
+q03,constitutional,What is Article 32 right to constitutional remedies and writ jurisdiction?,Answer generation skipped in retrieval-only evaluation.,not_evaluated,5,2,4,,,,,,1.0,0.25,0.5,0.5,1.0,0.6667,0.4,1.0,1.0,1.0
+q04,constitutional,What does Article 19 freedom of speech and expression protect?,Answer generation skipped in retrieval-only evaluation.,not_evaluated,5,1,1,,,,,,1.0,1.0,1.0,1.0,1.0,0.3333,0.2,1.0,1.0,1.0
+q05,landmark_cases,Kesavananda Bharati case basic structure doctrine,Answer generation skipped in retrieval-only evaluation.,not_evaluated,5,2,7,,,,,,1.0,0.1429,0.2857,0.2857,1.0,0.6667,0.4,1.0,1.0,1.0
+q06,landmark_cases,K.S. Puttaswamy v Union of India right to privacy judgment,Answer generation skipped in retrieval-only evaluation.,not_evaluated,5,1,1,,,,,,1.0,1.0,1.0,1.0,1.0,0.3333,0.2,1.0,1.0,1.0
+q07,landmark_cases,Maneka Gandhi v Union of India 1978 judgment,Answer generation skipped in retrieval-only evaluation.,not_evaluated,5,1,1,,,,,,0.5,0.0,1.0,1.0,0.0,0.3333,0.2,0.0,1.0,1.0
+q08,criminal_law,Section 302 IPC punishment for murder,Answer generation skipped in retrieval-only evaluation.,not_evaluated,5,1,2,,,,,,1.0,0.5,0.5,0.5,1.0,0.3333,0.2,1.0,1.0,1.0
+q09,criminal_law,Section 420 IPC cheating and dishonestly inducing delivery of property,Answer generation skipped in retrieval-only evaluation.,not_evaluated,5,1,1,,,,,,1.0,1.0,1.0,1.0,1.0,0.3333,0.2,1.0,1.0,1.0
+q10,criminal_law,Section 482 CrPC inherent powers of High Court to quash FIR,Answer generation skipped in retrieval-only evaluation.,not_evaluated,5,4,13,,,,,,1.0,0.0769,0.1538,0.3077,1.0,0.6667,0.8,1.0,1.0,1.0

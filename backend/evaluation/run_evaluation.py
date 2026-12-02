@@ -48,6 +48,8 @@ def parse_args():
                    help="Number of documents to retrieve per query (default: 5)")
     p.add_argument("--query-id", type=str, default=None,
                    help="Evaluate a single query by its ID (e.g. q01)")
+    p.add_argument("--retrieval-only", action="store_true",
+                   help="Measure retrieval metrics without generating LLM answers or RAGAS scores")
     return p.parse_args()
 
 
@@ -72,11 +74,15 @@ def main():
     if args.limit:
         dataset = dataset[: args.limit]
 
-    logger.info(f"Starting evaluation: {len(dataset)} queries, top_k={args.top_k}")
+    mode = "retrieval-only" if args.retrieval_only else "full"
+    logger.info(f"Starting {mode} evaluation: {len(dataset)} queries, top_k={args.top_k}")
 
     # ── Run evaluation ────────────────────────────────────────────────────────
     svc = EvaluationService()
-    report = svc.evaluate_dataset(dataset, top_k=args.top_k)
+    if args.retrieval_only:
+        report = svc.evaluate_retrieval_only(dataset, top_k=args.top_k)
+    else:
+        report = svc.evaluate_dataset(dataset, top_k=args.top_k)
 
     # ── Print summary ─────────────────────────────────────────────────────────
     svc.print_summary(report)

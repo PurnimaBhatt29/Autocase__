@@ -55,10 +55,12 @@ Layer 2: Scrape Indian Kanoon live
     ↓
 Layer 3: Store new docs in ChromaDB (auto-expanding)
     ↓
+Hybrid reranking: semantic similarity + legal-term/title matching
+    ↓
 LLM generates answer with retrieved context
 ```
 
-The system gets smarter with every query — new cases are permanently stored.
+The system gets smarter with every query — new cases are permanently stored. Retrieval first obtains a larger candidate pool, then prioritizes exact legal identifiers such as article and section numbers alongside semantic similarity. It also limits repeated chunks from one source when alternatives are available.
 
 ---
 
@@ -115,6 +117,8 @@ ENABLE_DYNAMIC_RAG=true
 MIN_CONFIDENCE_THRESHOLD=0.7
 MIN_RESULTS_THRESHOLD=1
 MAX_EXTERNAL_FETCH=3
+RETRIEVAL_CANDIDATE_MULTIPLIER=3
+MAX_CHUNKS_PER_SOURCE=2
 
 SUPABASE_URL=your_supabase_project_url
 SUPABASE_JWT_SECRET=your_supabase_jwt_secret

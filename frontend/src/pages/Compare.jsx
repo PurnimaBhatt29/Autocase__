@@ -1,10 +1,14 @@
 import { useState } from 'react';
-import { GitCompare, Loader2, ArrowLeftRight, Sparkles, AlertCircle } from 'lucide-react';
+import { GitCompare, Loader2, ArrowLeftRight, Sparkles, AlertCircle, ExternalLink, FileText, ShieldCheck } from 'lucide-react';
 import { compareCases } from '@/services/api';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
 import Input from '@/components/Input';
 import MarkdownRenderer from '@/components/MarkdownRenderer';
+import VoiceInputButton from '@/components/VoiceInputButton';
+import ListenButton from '@/components/ListenButton';
+import SaveToWorkspaceButton from '@/components/SaveToWorkspaceButton';
+import AnswerModeSelector from '@/components/AnswerModeSelector';
 
 const EXAMPLE_PAIRS = [
   ['Maneka Gandhi v Union of India', 'A.K. Gopalan v State of Madras'],
@@ -14,18 +18,39 @@ const EXAMPLE_PAIRS = [
 export default function Compare() {
   const [case1, setCase1] = useState('');
   const [case2, setCase2] = useState('');
+  const [case1SourceUrl, setCase1SourceUrl] = useState(null);
+  const [case2SourceUrl, setCase2SourceUrl] = useState(null);
+  const [case1LanguageCode, setCase1LanguageCode] = useState(null);
+  const [case2LanguageCode, setCase2LanguageCode] = useState(null);
+  const [answerMode, setAnswerMode] = useState('student');
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError]   = useState('');
 
-  const handleCompare = async (e) => {
-    e?.preventDefault();
-    if (!case1.trim() || !case2.trim()) return;
+  const runComparison = async ({
+    nextCase1 = case1,
+    nextCase2 = case2,
+    nextCase1SourceUrl = case1SourceUrl,
+    nextCase2SourceUrl = case2SourceUrl,
+    nextCase1LanguageCode = case1LanguageCode,
+    nextCase2LanguageCode = case2LanguageCode,
+    nextAnswerMode = answerMode,
+  } = {}) => {
+    if (!nextCase1.trim() || !nextCase2.trim()) return;
     setLoading(true);
+    setAnswerMode(nextAnswerMode);
     setError('');
     setResult(null);
     try {
-      const data = await compareCases(case1, case2);
+      const data = await compareCases(
+        nextCase1,
+        nextCase2,
+        nextCase1SourceUrl,
+        nextCase2SourceUrl,
+        nextCase1LanguageCode,
+        nextCase2LanguageCode,
+        nextAnswerMode,
+      );
       setResult(data);
     } catch (err) {
       setError('Comparison failed. Please try again.');
@@ -35,10 +60,37 @@ export default function Compare() {
     }
   };
 
+  const handleCompare = (e) => {
+    e?.preventDefault();
+    runComparison();
+  };
+
   const fillExample = (pair) => {
     setCase1(pair[0]);
     setCase2(pair[1]);
+    setCase1SourceUrl(null);
+    setCase2SourceUrl(null);
+    setCase1LanguageCode(null);
+    setCase2LanguageCode(null);
     setResult(null);
+  };
+
+  const selectVerifiedJudgment = (position, candidate) => {
+    if (position === 'case1') {
+      setCase1(candidate.case_name);
+      setCase1SourceUrl(candidate.url);
+      runComparison({
+        nextCase1: candidate.case_name,
+        nextCase1SourceUrl: candidate.url,
+      });
+      return;
+    }
+    setCase2(candidate.case_name);
+    setCase2SourceUrl(candidate.url);
+    runComparison({
+      nextCase2: candidate.case_name,
+      nextCase2SourceUrl: candidate.url,
+    });
   };
 
   return (
@@ -62,20 +114,66 @@ export default function Compare() {
                 <Input
                   label="Case 1"
                   value={case1}
-                  onChange={(e) => setCase1(e.target.value)}
+                  onChange={(e) => {
+                    setCase1(e.target.value);
+                    setCase1SourceUrl(null);
+                    setCase1LanguageCode(null);
+                  }}
                   placeholder="e.g. Maneka Gandhi v Union of India"
+                  className="pr-14"
                 />
+                <div className="absolute right-2 top-8 z-10">
+                  <VoiceInputButton
+                    className="w-9 h-9 rounded-lg"
+                    disabled={loading}
+                    onTranscription={(transcript, detectedCode) => {
+                      setCase1(transcript);
+                      setCase1SourceUrl(null);
+                      setCase1LanguageCode(detectedCode);
+                    }}
+                  />
+                </div>
                 <div className="hidden md:flex absolute -right-6 top-9 items-center justify-center w-8 h-8 rounded-full bg-surface border border-surface-border z-10">
                   <ArrowLeftRight className="h-3.5 w-3.5 text-slate-500" />
                 </div>
               </div>
-              <Input
-                label="Case 2"
-                value={case2}
-                onChange={(e) => setCase2(e.target.value)}
-                placeholder="e.g. A.K. Gopalan v State of Madras"
-              />
+              <div className="relative">
+                <Input
+                  label="Case 2"
+                  value={case2}
+                  onChange={(e) => {
+                    setCase2(e.target.value);
+                    setCase2SourceUrl(null);
+                    setCase2LanguageCode(null);
+                  }}
+                  placeholder="e.g. A.K. Gopalan v State of Madras"
+                  className="pr-14"
+                />
+                <div className="absolute right-2 top-8">
+                  <VoiceInputButton
+                    className="w-9 h-9 rounded-lg"
+                    disabled={loading}
+                    onTranscription={(transcript, detectedCode) => {
+                      setCase2(transcript);
+                      setCase2SourceUrl(null);
+                      setCase2LanguageCode(detectedCode);
+                    }}
+                  />
+                </div>
+              </div>
             </div>
+
+            <AnswerModeSelector
+              value={answerMode}
+              disabled={loading}
+              onChange={(mode) => {
+                if (result) {
+                  runComparison({ nextAnswerMode: mode });
+                } else {
+                  setAnswerMode(mode);
+                }
+              }}
+            />
 
             {/* Example pairs */}
             <div>
@@ -149,12 +247,97 @@ export default function Compare() {
                   <span className="mx-2 text-slate-600">vs</span>
                   <span className="text-slate-300">{case2}</span>
                 </p>
+                {result.metadata?.language?.name && (
+                  <p className="text-xs text-emerald-400/80 mt-1">
+                    Detected language: {result.metadata.language.name}
+                    {result.metadata.language.answer_translated ? ' · comparison translated' : ''}
+                  </p>
+                )}
               </div>
-              <GitCompare className="h-5 w-5 text-violet-400" />
+              <div className="flex items-center gap-3">
+                <ListenButton
+                  content={result.answer}
+                  languageCode={result.metadata?.language?.code || case1LanguageCode || case2LanguageCode || 'en'}
+                />
+                <SaveToWorkspaceButton
+                  title={`${case1} vs ${case2}`}
+                  content={result.answer}
+                  itemType="case_comparison"
+                  sources={result.sources || []}
+                />
+                <GitCompare className="h-5 w-5 text-violet-400" />
+              </div>
             </div>
             <div className="p-6">
               <MarkdownRenderer content={result.answer} />
             </div>
+            {result.metadata?.case_disambiguations?.length > 0 && (
+              <div className="px-6 pb-6 pt-0">
+                <div className="border border-amber-500/25 bg-amber-500/5 rounded-xl p-4">
+                  <p className="text-sm font-semibold text-amber-200">Select the exact judgment</p>
+                  <p className="text-xs text-amber-100/70 mt-1 mb-3">
+                    Multiple verified judgments have similar party names. Choose the court and decision date; AutoCase will not guess.
+                  </p>
+                  <div className="space-y-2">
+                    {result.metadata.case_disambiguations.map((disambiguation) => (
+                      <div key={disambiguation.position} className="space-y-2">
+                        <p className="text-xs text-slate-400">
+                          {disambiguation.position === 'case1' ? 'Case 1' : 'Case 2'}: {disambiguation.requested_case_name}
+                        </p>
+                        {disambiguation.candidates.map((candidate) => (
+                          <button
+                            key={candidate.url}
+                            type="button"
+                            onClick={() => selectVerifiedJudgment(disambiguation.position, candidate)}
+                            className="w-full text-left p-3 rounded-lg bg-surface-raised border border-surface-border hover:border-violet-500/50 hover:bg-violet-500/5 transition-colors"
+                          >
+                            <p className="text-sm text-slate-200 font-medium">{candidate.case_name}</p>
+                            <p className="text-xs text-slate-500 mt-1">
+                              {[candidate.court, candidate.decision_date].filter(Boolean).join(' · ') || 'Indian Kanoon verified judgment'}
+                            </p>
+                          </button>
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+            {result.sources?.length > 0 && (
+              <div className="px-6 pb-6 pt-0">
+                <div className="border-t border-surface-border pt-5">
+                  <h3 className="text-sm font-semibold text-slate-300 mb-3 flex items-center gap-2">
+                    <FileText className="h-4 w-4 text-slate-500" />
+                    Verified judgment sources ({result.sources.length})
+                  </h3>
+                  <div className="space-y-2">
+                    {result.sources.map((source, idx) => (
+                      <div key={`${source.url || source.case_name || 'source'}-${idx}`} className="flex items-start gap-3 p-3 rounded-xl bg-surface-raised/60 border border-surface-border">
+                        <ShieldCheck className="h-4 w-4 text-emerald-400 mt-0.5 flex-shrink-0" />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium text-slate-200 truncate">
+                            {source.case_name || 'Verified judgment'}
+                          </p>
+                          <p className="text-xs text-slate-500 mt-0.5">
+                            {source.source || 'Legal source'}{source.title_verified ? ' · title verified' : ''}
+                          </p>
+                          {source.requested_year_matches_source === false && (
+                            <p className="text-xs text-amber-300 mt-1">
+                              The requested year differs from this verified judgment date; the source title is used.
+                            </p>
+                          )}
+                        </div>
+                        {source.url && (
+                          <a href={source.url} target="_blank" rel="noopener noreferrer" aria-label={`Open source ${idx + 1}`} className="text-slate-500 hover:text-violet-400 transition-colors flex-shrink-0">
+                            <ExternalLink className="h-3.5 w-3.5" />
+                          </a>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
           </Card>
         )}
       </div>

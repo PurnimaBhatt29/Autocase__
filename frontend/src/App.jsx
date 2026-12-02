@@ -9,6 +9,8 @@ import Search from './pages/Search';
 import Compare from './pages/Compare';
 import Acts from './pages/Acts';
 import Chat from './pages/Chat';
+import Documents from './pages/Documents';
+import Workspace from './pages/Workspace';
 import { Scale } from 'lucide-react';
 
 function ProtectedRoute({ children, session, loading }) {
@@ -45,7 +47,7 @@ function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/login"  element={session ? <Navigate to="/" /> : <Login />} />
+        <Route path="/login" element={session ? <Navigate to="/" /> : <Login />} />
         <Route path="/signup" element={session ? <Navigate to="/" /> : <Signup />} />
 
         <Route
@@ -55,11 +57,13 @@ function App() {
               <div className="min-h-screen bg-surface">
                 <Navbar session={session} />
                 <Routes>
-                  <Route path="/"        element={<Home />} />
-                  <Route path="/search"  element={<Search />} />
+                  <Route path="/" element={<Home />} />
+                  <Route path="/search" element={<Search />} />
                   <Route path="/compare" element={<Compare />} />
-                  <Route path="/acts"    element={<Acts />} />
-                  <Route path="/chat"    element={<Chat />} />
+                  <Route path="/acts" element={<Acts />} />
+                  <Route path="/documents" element={<Documents />} />
+                  <Route path="/workspace" element={<Workspace />} />
+                  <Route path="/chat" element={<Chat />} />
                 </Routes>
               </div>
             </ProtectedRoute>

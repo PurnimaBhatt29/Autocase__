@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Scale, LogOut, Search, GitCompare, BookOpen, MessageSquare, Home, Menu, X, ChevronDown } from 'lucide-react';
+import { Scale, LogOut, Search, GitCompare, BookOpen, MessageSquare, FileSearch, LibraryBig, Home, Menu, X, ChevronDown } from 'lucide-react';
 import { supabase } from '@/services/supabase';
 import { cn } from '@/utils/cn';
 
@@ -9,6 +9,8 @@ const NAV_LINKS = [
   { to: '/search',  label: 'Search',  icon: Search },
   { to: '/compare', label: 'Compare', icon: GitCompare },
   { to: '/acts',    label: 'Acts',    icon: BookOpen },
+  { to: '/documents', label: 'Documents', icon: FileSearch },
+  { to: '/workspace', label: 'Workspace', icon: LibraryBig },
   { to: '/chat',    label: 'Chat',    icon: MessageSquare },
 ];
 

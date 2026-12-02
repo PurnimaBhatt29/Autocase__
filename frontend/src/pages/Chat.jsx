@@ -4,6 +4,9 @@ import { sendChatMessage } from '@/services/api';
 import Button from '@/components/Button';
 import Input from '@/components/Input';
 import MarkdownRenderer from '@/components/MarkdownRenderer';
+import VoiceInputButton from '@/components/VoiceInputButton';
+import ListenButton from '@/components/ListenButton';
+import AnswerModeSelector from '@/components/AnswerModeSelector';
 
 const WELCOME = "Hello! I'm your AI legal assistant, trained on Indian law, constitutional articles, and landmark Supreme Court judgements. Ask me anything.";
 
@@ -59,6 +62,12 @@ function Message({ message, idx }) {
             : <MarkdownRenderer content={message.content} />
           }
         </div>
+        {!isUser && (
+          <ListenButton
+            content={message.content}
+            className="mt-2"
+          />
+        )}
       </div>
 
       {isUser && (
@@ -73,24 +82,29 @@ function Message({ message, idx }) {
 export default function Chat() {
   const [messages, setMessages] = useState([{ role: 'assistant', content: WELCOME }]);
   const [input, setInput]       = useState('');
+  const [inputLanguageCode, setInputLanguageCode] = useState(null);
+  const [answerMode, setAnswerMode] = useState('student');
   const [loading, setLoading]   = useState(false);
   const messagesEndRef = useRef(null);
   const inputRef       = useRef(null);
 
   const scrollToBottom = () => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  useEffect(() => scrollToBottom(), [messages, loading]);
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages, loading]);
 
-  const handleSend = async (text = input) => {
+  const handleSend = async (text = input, languageCode = inputLanguageCode) => {
     if (!text.trim() || loading) return;
     const userMessage = { role: 'user', content: text };
     setMessages(p => [...p, userMessage]);
     setInput('');
+    setInputLanguageCode(null);
     setLoading(true);
     inputRef.current?.focus();
 
     try {
       const history = messages.map(m => ({ role: m.role, content: m.content }));
-      const data = await sendChatMessage(text, history);
+      const data = await sendChatMessage(text, history, languageCode, answerMode);
       setMessages(p => [...p, { role: 'assistant', content: data.answer }]);
     } catch {
       setMessages(p => [...p, { role: 'assistant', content: 'Sorry, I encountered an error. Please try again.' }]);
@@ -104,6 +118,7 @@ export default function Chat() {
   const handleReset = () => {
     setMessages([{ role: 'assistant', content: WELCOME }]);
     setInput('');
+    setInputLanguageCode(null);
   };
 
   const handleKeyDown = (e) => {
@@ -135,6 +150,11 @@ export default function Chat() {
           <span className="hidden sm:inline">New chat</span>
         </Button>
       </div>
+      <div className="border-b border-surface-border px-4 sm:px-6 py-2.5 glass">
+        <div className="max-w-3xl mx-auto">
+          <AnswerModeSelector value={answerMode} onChange={setAnswerMode} disabled={loading} />
+        </div>
+      </div>
 
       {/* Messages */}
       <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-6">
@@ -151,7 +171,7 @@ export default function Chat() {
                 {STARTERS.map((s) => (
                   <button
                     key={s}
-                    onClick={() => handleSend(s)}
+                    onClick={() => handleSend(s, null)}
                     className="text-xs px-3 py-2 rounded-xl bg-surface-raised border border-surface-border text-slate-400 hover:text-fuchsia-300 hover:border-fuchsia-500/40 transition-all duration-200 text-left"
                   >
                     {s}
@@ -177,11 +197,22 @@ export default function Chat() {
             <Input
               ref={inputRef}
               value={input}
-              onChange={(e) => setInput(e.target.value)}
+              onChange={(e) => {
+                setInput(e.target.value);
+                setInputLanguageCode(null);
+              }}
               onKeyDown={handleKeyDown}
               placeholder="Ask a legal question... (Enter to send)"
               disabled={loading}
               className="flex-1"
+            />
+            <VoiceInputButton
+              disabled={loading}
+              onTranscription={(transcript, detectedCode) => {
+                setInput(transcript);
+                setInputLanguageCode(detectedCode);
+                inputRef.current?.focus();
+              }}
             />
             <Button
               type="submit"

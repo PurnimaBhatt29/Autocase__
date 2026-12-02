@@ -1,10 +1,15 @@
 import { useState } from 'react';
-import { Search as SearchIcon, Download, Loader2, Zap, ExternalLink, FileText, Sparkles } from 'lucide-react';
+import { Search as SearchIcon, Download, Loader2, Zap, ExternalLink, FileText, Sparkles, ShieldCheck } from 'lucide-react';
 import { legalQuery, exportToDOCX } from '@/services/api';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
 import Input from '@/components/Input';
 import MarkdownRenderer from '@/components/MarkdownRenderer';
+import VoiceInputButton from '@/components/VoiceInputButton';
+import ListenButton from '@/components/ListenButton';
+import SaveToWorkspaceButton from '@/components/SaveToWorkspaceButton';
+import CaseTimeline from '@/components/CaseTimeline';
+import AnswerModeSelector from '@/components/AnswerModeSelector';
 
 const SUGGESTIONS = [
   'Article 21 right to life and personal liberty',
@@ -15,15 +20,26 @@ const SUGGESTIONS = [
 
 export default function Search() {
   const [query, setQuery]               = useState('');
+  const [languageCode, setLanguageCode] = useState(null);
+  const [sourceUrl, setSourceUrl]       = useState(null);
+  const [answerMode, setAnswerMode]     = useState('student');
   const [result, setResult]             = useState(null);
   const [loading, setLoading]           = useState(false);
   const [dynamicRagActive, setDynamicRagActive] = useState(false);
   const [exportLoading, setExportLoading] = useState(false);
   const [error, setError]               = useState('');
 
-  const handleSearch = async (q = query) => {
+  const handleSearch = async (
+    q = query,
+    queryLanguageCode = languageCode,
+    selectedSourceUrl = sourceUrl,
+    selectedAnswerMode = answerMode,
+  ) => {
     if (!q.trim()) return;
     setQuery(q);
+    setLanguageCode(queryLanguageCode);
+    setSourceUrl(selectedSourceUrl);
+    setAnswerMode(selectedAnswerMode);
     setLoading(true);
     setDynamicRagActive(false);
     setError('');
@@ -32,7 +48,7 @@ export default function Search() {
     const timer = setTimeout(() => setDynamicRagActive(true), 2000);
 
     try {
-      const data = await legalQuery(q);
+      const data = await legalQuery(q, queryLanguageCode, selectedSourceUrl, selectedAnswerMode);
       setResult(data);
       if (data.sources?.some(s => s.fetched_live)) setDynamicRagActive(true);
     } catch (err) {
@@ -50,7 +66,11 @@ export default function Search() {
   const handleExport = async () => {
     setExportLoading(true);
     try {
-      const blob = await exportToDOCX(query);
+      const blob = await exportToDOCX(
+        query,
+        result?.metadata?.language?.code || languageCode,
+        answerMode,
+      );
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -63,6 +83,8 @@ export default function Search() {
       setExportLoading(false);
     }
   };
+
+  const timelineSource = result?.sources?.find((source) => source.title_verified && source.url);
 
   return (
     <div className="min-h-screen bg-surface py-10 px-4">
@@ -82,10 +104,22 @@ export default function Search() {
           <form onSubmit={handleSubmit} className="flex gap-3">
             <Input
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setLanguageCode(null);
+                setSourceUrl(null);
+              }}
               placeholder="e.g. Article 21 right to life, Section 302 IPC murder..."
               icon={<SearchIcon className="h-4 w-4" />}
               className="flex-1"
+            />
+            <VoiceInputButton
+              disabled={loading}
+              onTranscription={(transcript, detectedCode) => {
+                setQuery(transcript);
+                setLanguageCode(detectedCode);
+                setSourceUrl(null);
+              }}
             />
             <Button type="submit" disabled={loading} size="md" className="flex-shrink-0 px-5">
               {loading
@@ -95,6 +129,19 @@ export default function Search() {
             </Button>
           </form>
 
+          <AnswerModeSelector
+            value={answerMode}
+            disabled={loading}
+            className="mt-4"
+            onChange={(mode) => {
+              if (result) {
+                handleSearch(query, languageCode, sourceUrl, mode);
+              } else {
+                setAnswerMode(mode);
+              }
+            }}
+          />
+
           {/* Suggestions */}
           {!result && !loading && (
             <div className="mt-4">
@@ -103,7 +150,7 @@ export default function Search() {
                 {SUGGESTIONS.map((s) => (
                   <button
                     key={s}
-                    onClick={() => handleSearch(s)}
+                    onClick={() => handleSearch(s, null, null, answerMode)}
                     className="text-xs px-3 py-1.5 rounded-lg bg-surface-raised border border-surface-border text-slate-400 hover:text-primary-300 hover:border-primary-500/40 transition-all duration-200"
                   >
                     {s}
@@ -151,18 +198,75 @@ export default function Search() {
               <div>
                 <h2 className="text-lg font-semibold text-slate-100">Results</h2>
                 <p className="text-xs text-slate-500 mt-0.5">&quot;{query}&quot;</p>
+                {result.metadata?.language?.name && (
+                  <p className="text-xs text-emerald-400/80 mt-1">
+                    Detected language: {result.metadata.language.name}
+                    {result.metadata.language.answer_translated ? ' · answer translated' : ''}
+                  </p>
+                )}
               </div>
-              <Button onClick={handleExport} variant="outline" size="sm" disabled={exportLoading}>
-                {exportLoading
-                  ? <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Exporting...</>
-                  : <><Download className="h-3.5 w-3.5" /> Export DOCX</>
-                }
-              </Button>
+              <div className="flex items-center gap-2">
+                <ListenButton
+                  content={result.answer}
+                  languageCode={result.metadata?.language?.code || languageCode || 'en'}
+                />
+                <SaveToWorkspaceButton
+                  title={query}
+                  content={result.answer}
+                  itemType="case_research"
+                  sources={result.sources || []}
+                />
+                <Button onClick={handleExport} variant="outline" size="sm" disabled={exportLoading}>
+                  {exportLoading
+                    ? <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Exporting...</>
+                    : <><Download className="h-3.5 w-3.5" /> Export DOCX</>
+                  }
+                </Button>
+              </div>
             </div>
 
             <div className="p-6 pt-5">
               <MarkdownRenderer content={result.answer} />
+              {timelineSource && (
+                <CaseTimeline
+                  caseName={timelineSource.case_name || query}
+                  sourceUrl={timelineSource.url}
+                />
+              )}
             </div>
+
+            {result.metadata?.case_disambiguations?.length > 0 && (
+              <div className="px-6 pb-6 pt-0">
+                <div className="border border-amber-500/25 bg-amber-500/5 rounded-xl p-4">
+                  <p className="text-sm font-semibold text-amber-200">Select the exact judgment</p>
+                  <p className="text-xs text-amber-100/70 mt-1 mb-3">
+                    Multiple title-verified proceedings match this case. Select a court and date so AutoCase does not guess.
+                  </p>
+                  <div className="space-y-2">
+                    {result.metadata.case_disambiguations.flatMap((disambiguation) => (
+                      disambiguation.candidates.map((candidate) => (
+                        <button
+                          key={candidate.url}
+                          type="button"
+                          onClick={() => handleSearch(candidate.case_name, languageCode, candidate.url)}
+                          className="w-full text-left p-3 rounded-lg bg-surface-raised border border-surface-border hover:border-primary-500/50 hover:bg-primary-500/5 transition-colors"
+                        >
+                          <div className="flex items-start gap-2">
+                            <ShieldCheck className="h-4 w-4 text-emerald-400 mt-0.5 flex-shrink-0" />
+                            <div>
+                              <p className="text-sm text-slate-200 font-medium">{candidate.case_name}</p>
+                              <p className="text-xs text-slate-500 mt-1">
+                                {[candidate.court, candidate.decision_date].filter(Boolean).join(' · ') || 'Indian Kanoon verified judgment'}
+                              </p>
+                            </div>
+                          </div>
+                        </button>
+                      ))
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Sources */}
             {result.sources?.length > 0 && (

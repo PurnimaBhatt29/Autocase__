@@ -27,9 +27,14 @@ if _BACKEND_DIR not in sys.path:
 from evaluation.metrics.ragas_metrics import compute_ragas_scores
 from evaluation.metrics.retrieval_metrics import (
     compute_retrieval_metrics,
+    hit_rate_at_k,
+    precision_at_k,
     reciprocal_rank,
     recall_at_k,
 )
+from evaluation.reporting import aggregate_results, generation_failed
+from evaluation.relevance import document_id, relevant_document_ids
+from rag.context_builder import strip_source_label
 
 logger = logging.getLogger(__name__)
 logging.basicConfig(
@@ -68,24 +73,18 @@ class EvaluationService:
     # Core evaluation logic
     # ──────────────────────────────────────────────────────────────────────────
 
-    def _build_relevant_ids(self, retrieved_docs: List[str], keywords: List[str]) -> List[str]:
-        """
-        Since we don't have explicit doc IDs in the evaluation dataset, we use
-        keyword matching to decide which retrieved chunks are "relevant".
-
-        A chunk is marked relevant if it contains at least one keyword
-        (case-insensitive).
-        """
-        relevant = []
-        for i, doc in enumerate(retrieved_docs):
-            doc_lower = doc.lower()
-            if any(kw.lower() in doc_lower for kw in keywords):
-                relevant.append(str(i))
-        return relevant
-
     def _retrieved_ids(self, retrieved_docs: List[str]) -> List[str]:
-        """Return positional IDs for retrieved docs."""
-        return [str(i) for i in range(len(retrieved_docs))]
+        """Return stable IDs so retrieved chunks can be compared to the corpus."""
+        return [document_id(document) for document in retrieved_docs]
+
+    @staticmethod
+    def _generation_failed(answer: str) -> bool:
+        """Recognise provider failures so they are not reported as poor answers.
+
+        Retrieval remains measurable when a provider is unavailable. RAGAS, on
+        the other hand, cannot fairly score an error string as a legal answer.
+        """
+        return generation_failed(answer)
 
     def evaluate_single(self, sample: Dict, top_k: int = 5) -> Dict:
         """
@@ -103,7 +102,8 @@ class EvaluationService:
         # ── Step 1: Retrieve context ──────────────────────────────────────
         logger.info("  Step 1/3  Retrieving context from RAG pipeline...")
         context_str, metadatas = self.rag_service.retrieve_context(query, top_k=top_k)
-        retrieved_docs = context_str.split("\n\n---\n\n") if context_str.strip() else []
+        retrieved_chunks = context_str.split("\n\n---\n\n") if context_str.strip() else []
+        retrieved_docs = [strip_source_label(chunk) for chunk in retrieved_chunks]
         logger.info(f"  Retrieved {len(retrieved_docs)} chunks")
 
         # ── Step 2: Generate answer ───────────────────────────────────────
@@ -123,23 +123,48 @@ class EvaluationService:
             answer = self.llm_service.generate_response(fallback)
 
         # ── Step 3a: RAGAS scores ─────────────────────────────────────────
-        logger.info("  Step 3/3  Computing RAGAS metrics (4 LLM calls)...")
-        ragas = compute_ragas_scores(
-            question=query,
-            answer=answer,
-            contexts=retrieved_docs,
-            ground_truth=gt,
-            llm_service=self.llm_service,
-        )
+        generation_failed = self._generation_failed(answer)
+        if generation_failed:
+            # Do not average a provider error into legal-answer quality. The
+            # report records it explicitly and still retains retrieval metrics.
+            logger.warning("  Step 3/3  Skipping RAGAS: answer generation failed")
+            ragas = {
+                "faithfulness": None,
+                "answer_relevance": None,
+                "context_precision": None,
+                "context_recall": None,
+                "ragas_score": None,
+            }
+        else:
+            logger.info("  Step 3/3  Computing RAGAS metrics (4 LLM calls)...")
+            ragas = compute_ragas_scores(
+                question=query,
+                answer=answer,
+                contexts=retrieved_docs,
+                ground_truth=gt,
+                llm_service=self.llm_service,
+            )
 
         # ── Step 3b: Retrieval metrics ────────────────────────────────────
-        all_ids      = self._retrieved_ids(retrieved_docs)
-        relevant_ids = self._build_relevant_ids(retrieved_docs, keywords)
+        all_ids = self._retrieved_ids(retrieved_docs)
+        corpus_result = self.vector_store.get_all_documents()
+        corpus_documents = list(corpus_result.get("documents") or [])
+        # Fresh documents may be returned even if persistence failed, so retain
+        # retrieved chunks in the evaluation corpus as well.
+        evaluation_corpus = list(dict.fromkeys(corpus_documents + retrieved_docs))
+        relevant_ids = relevant_document_ids(evaluation_corpus, keywords)
+        relevant_retrieved = set(all_ids) & set(relevant_ids)
 
         rr     = reciprocal_rank(all_ids, relevant_ids)
         r1     = recall_at_k(all_ids, relevant_ids, k=1)
         r3     = recall_at_k(all_ids, relevant_ids, k=3)
         r5     = recall_at_k(all_ids, relevant_ids, k=5)
+        p1     = precision_at_k(all_ids, relevant_ids, k=1)
+        p3     = precision_at_k(all_ids, relevant_ids, k=3)
+        p5     = precision_at_k(all_ids, relevant_ids, k=5)
+        h1     = hit_rate_at_k(all_ids, relevant_ids, k=1)
+        h3     = hit_rate_at_k(all_ids, relevant_ids, k=3)
+        h5     = hit_rate_at_k(all_ids, relevant_ids, k=5)
 
         result = {
             # ── Identifiers ──────────────────────────────────────────────
@@ -147,8 +172,10 @@ class EvaluationService:
             "category":         sample.get("category", ""),
             "query":            query,
             "answer_preview":   answer[:300] + "..." if len(answer) > 300 else answer,
+            "answer_status":    "provider_error" if generation_failed else "generated",
             "chunks_retrieved": len(retrieved_docs),
-            "relevant_chunks":  len(relevant_ids),
+            "relevant_chunks":  len(relevant_retrieved),
+            "corpus_relevant_chunks": len(relevant_ids),
             # ── RAGAS ─────────────────────────────────────────────────────
             **ragas,
             # ── Retrieval ─────────────────────────────────────────────────
@@ -156,17 +183,26 @@ class EvaluationService:
             "recall@1":         round(r1,  4),
             "recall@3":         round(r3,  4),
             "recall@5":         round(r5,  4),
+            "precision@1":      round(p1,  4),
+            "precision@3":      round(p3,  4),
+            "precision@5":      round(p5,  4),
+            "hit_rate@1":       round(h1,  4),
+            "hit_rate@3":       round(h3,  4),
+            "hit_rate@5":       round(h5,  4),
         }
 
-        logger.info(
-            f"  ✓  RAGAS={ragas['ragas_score']:.3f}  "
-            f"Faith={ragas['faithfulness']:.3f}  "
-            f"Rel={ragas['answer_relevance']:.3f}  "
-            f"CP={ragas['context_precision']:.3f}  "
-            f"CR={ragas['context_recall']:.3f}  "
-            f"MRR={rr:.3f}  "
-            f"R@5={r5:.3f}"
-        )
+        if generation_failed:
+            logger.info(f"  ✓  RAGAS=not scored  MRR={rr:.3f}  R@5={r5:.3f}")
+        else:
+            logger.info(
+                f"  ✓  RAGAS={ragas['ragas_score']:.3f}  "
+                f"Faith={ragas['faithfulness']:.3f}  "
+                f"Rel={ragas['answer_relevance']:.3f}  "
+                f"CP={ragas['context_precision']:.3f}  "
+                f"CR={ragas['context_recall']:.3f}  "
+                f"MRR={rr:.3f}  "
+                f"R@5={r5:.3f}"
+            )
         return result
 
     def evaluate_dataset(self, dataset: List[Dict], top_k: int = 5) -> Dict:
@@ -193,44 +229,84 @@ class EvaluationService:
         }
         return report
 
+    def evaluate_retrieval_only(self, dataset: List[Dict], top_k: int = 5) -> Dict:
+        """Measure corpus-level retrieval without consuming LLM quota.
+
+        This mode is useful for rapid regression checks of MRR, Recall@K,
+        Precision@K, and Hit Rate@K. Answer-quality metrics are intentionally
+        marked unavailable because no answer is generated or judged.
+        """
+        per_query_results = []
+        for sample in dataset:
+            query = sample["query"]
+            keywords = sample["relevant_keywords"]
+            logger.info(f"Evaluating retrieval [{sample['id']}]: {query[:80]}")
+            try:
+                context_str, _ = self.rag_service.retrieve_context(query, top_k=top_k)
+                retrieved_chunks = (
+                    context_str.split("\n\n---\n\n") if context_str.strip() else []
+                )
+                retrieved_docs = [strip_source_label(chunk) for chunk in retrieved_chunks]
+                retrieved_ids = self._retrieved_ids(retrieved_docs)
+
+                corpus_result = self.vector_store.get_all_documents()
+                corpus_documents = list(corpus_result.get("documents") or [])
+                evaluation_corpus = list(dict.fromkeys(corpus_documents + retrieved_docs))
+                relevant_ids = relevant_document_ids(evaluation_corpus, keywords)
+                relevant_retrieved = set(retrieved_ids) & set(relevant_ids)
+
+                result = {
+                    "id": sample["id"],
+                    "category": sample.get("category", ""),
+                    "query": query,
+                    "answer_preview": "Answer generation skipped in retrieval-only evaluation.",
+                    "answer_status": "not_evaluated",
+                    "chunks_retrieved": len(retrieved_docs),
+                    "relevant_chunks": len(relevant_retrieved),
+                    "corpus_relevant_chunks": len(relevant_ids),
+                    "faithfulness": None,
+                    "answer_relevance": None,
+                    "context_precision": None,
+                    "context_recall": None,
+                    "ragas_score": None,
+                    "mrr": round(reciprocal_rank(retrieved_ids, relevant_ids), 4),
+                    "recall@1": round(recall_at_k(retrieved_ids, relevant_ids, k=1), 4),
+                    "recall@3": round(recall_at_k(retrieved_ids, relevant_ids, k=3), 4),
+                    "recall@5": round(recall_at_k(retrieved_ids, relevant_ids, k=5), 4),
+                    "precision@1": round(precision_at_k(retrieved_ids, relevant_ids, k=1), 4),
+                    "precision@3": round(precision_at_k(retrieved_ids, relevant_ids, k=3), 4),
+                    "precision@5": round(precision_at_k(retrieved_ids, relevant_ids, k=5), 4),
+                    "hit_rate@1": round(hit_rate_at_k(retrieved_ids, relevant_ids, k=1), 4),
+                    "hit_rate@3": round(hit_rate_at_k(retrieved_ids, relevant_ids, k=3), 4),
+                    "hit_rate@5": round(hit_rate_at_k(retrieved_ids, relevant_ids, k=5), 4),
+                }
+                per_query_results.append(result)
+                logger.info(
+                    "  ✓ MRR=%.3f R@1=%.3f R@5=%.3f P@5=%.3f",
+                    result["mrr"], result["recall@1"], result["recall@5"],
+                    result["precision@5"],
+                )
+            except Exception as e:
+                logger.error(f"Retrieval evaluation error [{sample['id']}]: {e}", exc_info=True)
+
+        return {
+            "metadata": {
+                "timestamp": datetime.utcnow().isoformat() + "Z",
+                "total_queries": len(per_query_results),
+                "top_k": top_k,
+                "answer_scoring_enabled": False,
+            },
+            "aggregate": self._aggregate(per_query_results),
+            "per_query": per_query_results,
+        }
+
     # ──────────────────────────────────────────────────────────────────────────
     # Aggregation
     # ──────────────────────────────────────────────────────────────────────────
 
     def _aggregate(self, results: List[Dict]) -> Dict:
         """Compute mean of every numeric metric across all queries."""
-        if not results:
-            return {}
-
-        numeric_keys = [
-            "faithfulness", "answer_relevance", "context_precision",
-            "context_recall", "ragas_score",
-            "mrr", "recall@1", "recall@3", "recall@5",
-        ]
-
-        agg = {}
-        for key in numeric_keys:
-            values = [r[key] for r in results if key in r and isinstance(r[key], (int, float))]
-            agg[f"mean_{key}"] = round(sum(values) / len(values), 4) if values else 0.0
-
-        # Per-category breakdown
-        categories = {}
-        for r in results:
-            cat = r.get("category", "other")
-            if cat not in categories:
-                categories[cat] = []
-            categories[cat].append(r)
-
-        category_agg = {}
-        for cat, cat_results in categories.items():
-            cat_agg = {}
-            for key in numeric_keys:
-                values = [r[key] for r in cat_results if key in r and isinstance(r[key], (int, float))]
-                cat_agg[f"mean_{key}"] = round(sum(values) / len(values), 4) if values else 0.0
-            category_agg[cat] = cat_agg
-
-        agg["by_category"] = category_agg
-        return agg
+        return aggregate_results(results)
 
     # ──────────────────────────────────────────────────────────────────────────
     # Persistence
@@ -272,6 +348,15 @@ class EvaluationService:
         print(f"  Timestamp    : {meta.get('timestamp', 'N/A')}")
         print(f"  Queries      : {meta.get('total_queries', 0)}")
         print(f"  Top-K        : {meta.get('top_k', 5)}")
+        if meta.get("answer_scoring_enabled", True):
+            print(
+                "  Answer generation: "
+                f"{agg.get('answer_generation_successes', 0)}/{meta.get('total_queries', 0)} "
+                f"({agg.get('answer_generation_success_rate', 0) * 100:.1f}%)"
+            )
+            print(f"  RAGAS scored : {agg.get('ragas_scored_queries', 0)} queries")
+        else:
+            print("  Answer generation: skipped (retrieval-only benchmark)")
         print("─" * 65)
         print("  RAGAS METRICS")
         print(f"    Faithfulness       : {agg.get('mean_faithfulness',      0):.4f}")
@@ -285,6 +370,12 @@ class EvaluationService:
         print(f"    Recall@1           : {agg.get('mean_recall@1',  0):.4f}")
         print(f"    Recall@3           : {agg.get('mean_recall@3',  0):.4f}")
         print(f"    Recall@5           : {agg.get('mean_recall@5',  0):.4f}")
+        print(f"    Precision@1        : {agg.get('mean_precision@1', 0):.4f}")
+        print(f"    Precision@3        : {agg.get('mean_precision@3', 0):.4f}")
+        print(f"    Precision@5        : {agg.get('mean_precision@5', 0):.4f}")
+        print(f"    Hit Rate@1         : {agg.get('mean_hit_rate@1',  0):.4f}")
+        print(f"    Hit Rate@3         : {agg.get('mean_hit_rate@3',  0):.4f}")
+        print(f"    Hit Rate@5         : {agg.get('mean_hit_rate@5',  0):.4f}")
         print("─" * 65)
 
         # Per-category

@@ -19,6 +19,7 @@ chroma_db/
 
 # Exports
 exports/
+workspace_data/
 
 # Evaluation results
 evaluation/eval_results/

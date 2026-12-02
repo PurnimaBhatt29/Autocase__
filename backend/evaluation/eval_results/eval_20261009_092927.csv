@@ -1,0 +1,35 @@
+id,category,query,answer_preview,answer_status,chunks_retrieved,relevant_chunks,corpus_relevant_chunks,faithfulness,answer_relevance,context_precision,context_recall,ragas_score,mrr,recall@1,recall@3,recall@5,precision@1,precision@3,precision@5,hit_rate@1,hit_rate@3,hit_rate@5
+q01,constitutional,What is Article 21 right to life and personal liberty?,"## Overview
+
+**Article 21** of the Constitution of India is a fundamental provision that guarantees the **Protection of life and personal liberty**. It is widely regarded as one of the most important fundamental rights in the Indian legal framework. The core principle of this article is that no indi...",generated,5,1,1,1.0,0.7,0.2,0.8333,0.4636,1.0,1.0,1.0,1.0,1.0,0.3333,0.2,1.0,1.0,1.0
+q02,constitutional,Explain Article 14 equality before law,"## Overview of Article 14
+
+**Article 14** of the Constitution of India is a fundamental provision that guarantees **Equality before law** and the **equal protection of the laws** to all persons within the territory of India. It embodies the core principle of equality, ensuring that the State does no...",generated,5,1,1,1.0,0.7,0.2,0.75,0.4565,1.0,1.0,1.0,1.0,1.0,0.3333,0.2,1.0,1.0,1.0
+q03,constitutional,What is Article 32 right to constitutional remedies and writ jurisdiction?,"# Article 32: Right to Constitutional Remedies and Writ Jurisdiction
+
+## Overview
+
+**Article 32** of the Constitution of India guarantees the **Right to Constitutional Remedies**. This provision is widely regarded as the **""heart and soul""** of the Constitution, a description attributed to **Dr. B.R...",generated,5,2,2,1.0,0.7,0.2,0.9,0.4684,1.0,0.5,1.0,1.0,1.0,0.6667,0.4,1.0,1.0,1.0
+q04,constitutional,What does Article 19 freedom of speech and expression protect?,"## Overview
+
+Article 19(1)(a) of the Constitution of India guarantees the **Freedom of speech and expression** to all citizens. This is one of the six fundamental freedoms protected under **Article 19(1)** [Source 1]. While the Constitution does not explicitly mention the ""Freedom of Press,"" it is l...",generated,5,1,1,1.0,0.7,0.2,0.75,0.4565,1.0,1.0,1.0,1.0,1.0,0.3333,0.2,1.0,1.0,1.0
+q05,landmark_cases,Kesavananda Bharati case basic structure doctrine,"Based on the legal query provided, I must address a critical limitation regarding the available information.
+
+### **Overview**
+
+The query requests an analysis of the **Kesavananda Bharati case** and the **Basic Structure Doctrine**. However, **the provided context does not contain any information re...",generated,5,0,0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+q06,landmark_cases,K.S. Puttaswamy v Union of India right to privacy judgment,"## Overview of K.S. Puttaswamy v. Union of India
+
+The case **K.S. Puttaswamy v. Union of India (2017)** is a landmark judgment in Indian constitutional law that explicitly recognized the **Right to Privacy** as a fundamental right under the Constitution of India. This judgment significantly expanded...",generated,5,1,1,1.0,0.0,0.2,0.14,0.2283,1.0,1.0,1.0,1.0,1.0,0.3333,0.2,1.0,1.0,1.0
+q07,landmark_cases,Maneka Gandhi v Union of India 1978 judgment,"## Overview of *Maneka Gandhi v. Union of India* (1978)
+
+The judgment in **Maneka Gandhi v. Union of India** (1978) is a landmark decision of the Supreme Court of India that fundamentally transformed the interpretation of Fundamental Rights under the Constitution. It is widely regarded as a pivotal ...",generated,5,1,1,0.8,0.7,0.0,0.0,0.7467,0.5,0.0,1.0,1.0,0.0,0.3333,0.2,0.0,1.0,1.0
+q08,criminal_law,Section 302 IPC punishment for murder,"## Overview
+
+Based on the provided legal context, **Section 302 of the Indian Penal Code (IPC)** pertains to the offence of **Murder**. The context primarily references this section in the procedural and appellate stages of criminal trials, specifically regarding the framing of charges, the distinct...",generated,5,2,2,0.33,0.1,0.0,0.0,0.1535,1.0,0.5,1.0,1.0,1.0,0.6667,0.4,1.0,1.0,1.0
+q09,criminal_law,Section 420 IPC cheating and dishonestly inducing delivery of property,"## Overview
+
+**Section 420 of the Indian Penal Code (IPC)** deals with the offence of **cheating and dishonestly inducing delivery of property**. This provision criminalizes acts where an individual, through deception, causes another person to hand over property or valuable securities. It is a cogni...",generated,5,1,1,0.8,0.7,0.2,1.0,0.4609,1.0,1.0,1.0,1.0,1.0,0.3333,0.2,1.0,1.0,1.0
+q10,criminal_law,Section 482 CrPC inherent powers of High Court to quash FIR,"## Overview
+
+The inherent powers of the High Court under **Section 482 of the Code of Criminal Procedure (Cr.P.C.)** allow the court to pass orders necessary to give effect to any order under the Code, prevent abuse of the process of any court, or secure the ends of justice. A significant aspect of ...",generated,5,4,10,0.6,0.7,0.4,0.25,0.4169,1.0,0.1,0.3,0.4,1.0,1.0,0.8,1.0,1.0,1.0

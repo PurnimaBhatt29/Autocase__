@@ -5,6 +5,10 @@ import Card from '@/components/Card';
 import Button from '@/components/Button';
 import Input from '@/components/Input';
 import MarkdownRenderer from '@/components/MarkdownRenderer';
+import VoiceInputButton from '@/components/VoiceInputButton';
+import ListenButton from '@/components/ListenButton';
+import SaveToWorkspaceButton from '@/components/SaveToWorkspaceButton';
+import AnswerModeSelector from '@/components/AnswerModeSelector';
 
 const ACT_CATEGORIES = [
   {
@@ -80,14 +84,17 @@ export default function Acts() {
   const [result, setResult]             = useState(null);
   const [loading, setLoading]           = useState(false);
   const [customQuery, setCustomQuery]   = useState('');
+  const [customLanguageCode, setCustomLanguageCode] = useState(null);
+  const [answerMode, setAnswerMode] = useState('student');
   const [expandedCategories, setExpandedCategories] = useState({ 0: true });
 
-  const fetchAct = async (act) => {
+  const fetchAct = async (act, languageCode = null, selectedAnswerMode = answerMode) => {
     setSelectedAct(act);
+    setAnswerMode(selectedAnswerMode);
     setLoading(true);
     setResult(null);
     try {
-      const data = await legalQuery(act.query);
+      const data = await legalQuery(act.query, languageCode, null, selectedAnswerMode);
       setResult(data);
     } catch {
       setResult({ answer: 'Error fetching data. Please try again.' });
@@ -99,7 +106,10 @@ export default function Acts() {
   const handleCustomSearch = async (e) => {
     e.preventDefault();
     if (!customQuery.trim()) return;
-    fetchAct({ id: 'custom', name: customQuery, query: customQuery });
+    fetchAct(
+      { id: 'custom', name: customQuery, query: customQuery },
+      customLanguageCode,
+    );
   };
 
   const toggleCategory = (idx) =>
@@ -131,16 +141,39 @@ export default function Acts() {
               </h2>
               <p className="text-xs text-slate-500 mb-3">Search any article, section, or legal topic</p>
               <form onSubmit={handleCustomSearch} className="space-y-2.5">
-                <Input
-                  placeholder="e.g. Section 420 IPC cheating..."
-                  value={customQuery}
-                  onChange={(e) => setCustomQuery(e.target.value)}
-                  icon={<Hash className="h-3.5 w-3.5" />}
-                />
+                <div className="flex gap-2">
+                  <Input
+                    placeholder="e.g. Section 420 IPC cheating..."
+                    value={customQuery}
+                    onChange={(e) => {
+                      setCustomQuery(e.target.value);
+                      setCustomLanguageCode(null);
+                    }}
+                    icon={<Hash className="h-3.5 w-3.5" />}
+                  />
+                  <VoiceInputButton
+                    onTranscription={(transcript, detectedCode) => {
+                      setCustomQuery(transcript);
+                      setCustomLanguageCode(detectedCode);
+                    }}
+                  />
+                </div>
                 <Button type="submit" className="w-full" size="sm">
                   <Search className="h-3.5 w-3.5" /> Search
                 </Button>
               </form>
+              <AnswerModeSelector
+                value={answerMode}
+                disabled={loading}
+                className="mt-4"
+                onChange={(mode) => {
+                  if (selectedAct) {
+                    fetchAct(selectedAct, customLanguageCode, mode);
+                  } else {
+                    setAnswerMode(mode);
+                  }
+                }}
+              />
             </Card>
 
             {/* Category accordion */}
@@ -204,7 +237,7 @@ export default function Acts() {
             ) : result ? (
               <Card className="animate-slide-up">
                 <div className="p-6 pb-0 border-b border-surface-border mb-0">
-                  <div className="flex items-start gap-3">
+                  <div className="flex items-start gap-3 justify-between">
                     <div className="w-8 h-8 rounded-lg bg-cyan-500/10 flex items-center justify-center flex-shrink-0 mt-0.5">
                       <Scale className="h-4 w-4 text-cyan-400" />
                     </div>
@@ -213,7 +246,24 @@ export default function Acts() {
                         {selectedAct?.name}
                       </h2>
                       <p className="text-xs text-slate-500 mt-0.5">AI-generated legal summary</p>
+                      {result.metadata?.language?.name && (
+                        <p className="text-xs text-emerald-400/80 mt-1">
+                          Detected language: {result.metadata.language.name}
+                        </p>
+                      )}
                     </div>
+                    <ListenButton
+                      content={result.answer}
+                      languageCode={result.metadata?.language?.code || customLanguageCode || 'en'}
+                      className="flex-shrink-0"
+                    />
+                    <SaveToWorkspaceButton
+                      title={selectedAct?.name || 'Legal provision research'}
+                      content={result.answer}
+                      itemType="legal_provision"
+                      sources={result.sources || []}
+                      className="flex-shrink-0"
+                    />
                   </div>
                 </div>
                 <div className="p-6">

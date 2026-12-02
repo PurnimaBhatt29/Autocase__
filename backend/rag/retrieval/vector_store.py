@@ -28,16 +28,23 @@ class VectorStore:
         return self._get_collection()
 
     def add_documents(self, embeddings, documents, metadatas):
-        """Add documents to ChromaDB, skipping duplicates."""
+        """Add documents to ChromaDB, refreshing metadata on exact duplicates."""
         col = self._get_collection()
         new_embeddings, new_documents, new_metadatas, new_ids = [], [], [], []
 
         for emb, doc, meta in zip(embeddings, documents, metadatas):
-            if not self.document_exists(doc):
-                new_embeddings.append(emb)
-                new_documents.append(doc)
-                new_metadatas.append(meta)
-                new_ids.append(str(uuid.uuid4()))
+            existing = self._get_exact_document(doc)
+            if existing:
+                existing_id, existing_metadata = existing
+                merged_metadata = {**(existing_metadata or {}), **(meta or {})}
+                if merged_metadata != (existing_metadata or {}):
+                    col.update(ids=[existing_id], metadatas=[merged_metadata])
+                continue
+
+            new_embeddings.append(emb)
+            new_documents.append(doc)
+            new_metadatas.append(meta)
+            new_ids.append(str(uuid.uuid4()))
 
         if new_documents:
             col.add(
@@ -51,6 +58,28 @@ class VectorStore:
             logger.info("All documents already exist in ChromaDB — skipped.")
 
         return new_ids
+
+    def _get_exact_document(self, text: str):
+        """Return an existing exact document id and metadata, if present."""
+        try:
+            col = self._get_collection()
+            snippet = text[:200].strip()
+            if not snippet:
+                return None
+            existing = col.get(
+                where_document={"$contains": snippet[:80]},
+                include=["documents", "metadatas"],
+            )
+            for doc_id, document, metadata in zip(
+                existing.get("ids", []),
+                existing.get("documents", []),
+                existing.get("metadatas", []),
+            ):
+                if document == text:
+                    return doc_id, metadata
+        except Exception:
+            pass
+        return None
 
     def search(self, query_embedding, top_k=5):
         """Search ChromaDB safely."""
@@ -73,16 +102,35 @@ class VectorStore:
 
     def document_exists(self, text: str) -> bool:
         """Check if similar content already exists."""
-        try:
-            col = self._get_collection()
-            snippet = text[:200].strip()
-            existing = col.get(where_document={"$contains": snippet[:80]})
-            return len(existing["documents"]) > 0
-        except Exception:
-            return False
+        return self._get_exact_document(text) is not None
 
     def get_collection_count(self):
         return self._get_collection().count()
+
+    def get_all_documents(self):
+        """Return the persisted corpus for offline retrieval evaluation."""
+        col = self._get_collection()
+        if col.count() == 0:
+            return {"ids": [], "documents": [], "metadatas": []}
+        try:
+            return col.get(include=["documents", "metadatas"])
+        except Exception as e:
+            logger.error(f"ChromaDB corpus read error: {e}")
+            return {"ids": [], "documents": [], "metadatas": []}
+
+    def get_documents_by_case_names(self, case_names):
+        """Return every stored chunk for the supplied live-judgment titles."""
+        names = [str(name) for name in case_names if name]
+        if not names:
+            return {"documents": [], "metadatas": []}
+        try:
+            return self._get_collection().get(
+                where={"case_name": {"$in": names}},
+                include=["documents", "metadatas"],
+            )
+        except Exception as e:
+            logger.error(f"ChromaDB case-title lookup error: {e}")
+            return {"documents": [], "metadatas": []}
 
 
 vector_store = VectorStore()
